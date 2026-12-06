@@ -53,7 +53,3 @@ Edit the `EPISODES` list at the top of the script in `index.html`. Each entry ha
 - `show` (optional): overrides the podcast name set in `SHOW`
 
 To find a show's MP3 and image links, open `https://itunes.apple.com/lookup?id=<podcast id>&entity=podcastEpisode&limit=200` and use `episodeUrl` and `artworkUrl600`. Audio streams from the podcast's own host. Nothing is copied or stored here.
-
-If the page looks out of date after an update, reload it in Safari, or delete and re-add the Home Screen icon.
-
-Apple's Guided Access guide: https://support.apple.com/en-us/ht202612
