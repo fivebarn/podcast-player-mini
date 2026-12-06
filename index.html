@@ -68,8 +68,8 @@
   .tile.playing .btn .pause { display:block; }
   .tile.loading .btn { opacity:.7; }
 
-  /* Thin progress bar along the bottom of each row. */
-  .bar { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,.07); pointer-events:none; }
+  /* Thin progress bar along the bottom of each row, inset so the rounded corners don't clip it. */
+  .bar { position:absolute; left:18px; right:18px; bottom:1px; height:4px; border-radius:2px; overflow:hidden; background:rgba(255,255,255,.1); pointer-events:none; }
   .bar i { display:block; height:100%; width:0; background:var(--accent); }
 
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
