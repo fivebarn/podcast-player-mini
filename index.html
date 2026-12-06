@@ -34,46 +34,69 @@
             calc(env(safe-area-inset-left) + 22px);
   }
   .tile {
-    display:flex; align-items:center; gap:10px;
-    border:0; margin:0; padding:7px 14px 7px 7px; overflow:hidden;
-    border-radius:22px; background:var(--card); color:#fff; text-align:left;
-    font:inherit; cursor:pointer; min-width:0; min-height:0;
+    position:relative; display:flex; align-items:center; gap:10px;
+    padding:6px 12px 6px 6px; overflow:hidden; min-width:0; min-height:0;
+    border-radius:22px; background:var(--card); color:#fff;
     box-shadow:0 4px 14px rgba(0,0,0,.3);
-    transition:transform .15s ease, box-shadow .15s ease;
   }
-  .tile:active { transform:scale(.98); }
+  .tile.cur { box-shadow:0 0 0 4px var(--accent), 0 4px 14px rgba(0,0,0,.3); }
 
-  /* Album art on the left, never covered. */
+  /* The album art is the play / pause button. */
   .art {
-    flex:none; height:100%; aspect-ratio:1; border-radius:16px; overflow:hidden;
-    background:#2a3166;
+    position:relative; flex:none; height:100%; aspect-ratio:1; padding:0; margin:0; border:0;
+    border-radius:17px; overflow:hidden; background:#2a3166; cursor:pointer;
+    transition:transform .12s ease;
   }
+  .art:active { transform:scale(.94); }
   .art img { display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; -webkit-user-drag:none; }
+  /* Small state badge in the corner so the art stays visible. */
+  .badge {
+    position:absolute; right:5px; bottom:5px; width:30%; aspect-ratio:1; border-radius:50%;
+    background:rgba(16,20,43,.8); display:grid; place-items:center; pointer-events:none;
+  }
+  .badge svg { width:58%; height:58%; fill:#fff; }
+  .badge .pause { display:none; }
+  .tile.cur .badge { background:var(--accent); }
+  .tile.cur .badge svg { fill:#10142b; }
+  .tile.playing .badge .play { display:none; }
+  .tile.playing .badge .pause { display:block; }
+  .tile.playing .badge { animation:breathe 2.4s ease-in-out infinite; }
+  .tile.loading .badge { opacity:.7; }
+  @keyframes breathe { 50% { transform:scale(1.12); } }
 
-  /* Podcast name and episode title in the middle. */
-  .txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
-  .show { font-size:clamp(9px, 1.35vh, 12px); font-weight:700; letter-spacing:.02em; color:var(--accent); line-height:1.15; text-wrap:balance; }
+  /* Text is for the adult: what it is and how much is left. */
+  .txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:2px; pointer-events:none; }
+  .show { font-size:clamp(9px, 1.3vh, 11px); font-weight:700; letter-spacing:.02em; color:var(--accent); line-height:1.15; text-wrap:balance; }
   .ep {
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
-    font-size:clamp(12px, 1.85vh, 16px); font-weight:600; line-height:1.2;
+    font-size:clamp(11px, 1.65vh, 14px); font-weight:600; line-height:1.2; color:rgba(255,255,255,.88);
   }
+  .status { font-size:clamp(10px, 1.5vh, 13px); font-weight:600; color:#9fa9e6; min-height:1.2em; }
 
-  /* Play / pause on the right. */
-  .icon {
-    flex:none; height:min(64%, 64px); aspect-ratio:1; border-radius:50%;
-    background:rgba(255,255,255,.14); display:grid; place-items:center;
+  /* Restart: shown only once an episode has progress. Press and hold. */
+  .restart {
+    flex:none; width:46px; padding:0; margin:0; border:0; background:none; color:#9fa9e6;
+    display:flex; flex-direction:column; align-items:center; gap:2px; cursor:pointer;
   }
-  .icon svg { width:50%; height:50%; fill:#fff; }
-  .icon .pause { display:none; }
+  .restart[hidden] { display:none; }
+  .rs-circle {
+    position:relative; width:38px; height:38px; border-radius:50%; overflow:hidden;
+    background:rgba(255,255,255,.1); display:grid; place-items:center;
+  }
+  .rs-circle svg { position:relative; z-index:1; width:56%; height:56%; fill:#fff; }
+  .rs-circle::after {
+    content:""; position:absolute; inset:0; border-radius:50%; background:var(--accent);
+    transform:scale(0); transform-origin:center;
+  }
+  .restart.holding .rs-circle::after { animation:fill .7s linear forwards; }
+  .restart.holding .rs-circle svg { fill:#10142b; }
+  .rs-label { font-size:9px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; }
+  @keyframes fill { to { transform:scale(1); } }
 
-  .tile.cur { box-shadow:0 0 0 4px var(--accent), 0 4px 14px rgba(0,0,0,.3); }
-  .tile.cur .icon { background:var(--accent); }
-  .tile.cur .icon svg { fill:#10142b; }
-  .tile.playing .icon .play { display:none; }
-  .tile.playing .icon .pause { display:block; }
-  .tile.playing .icon { animation:breathe 2.4s ease-in-out infinite; }
-  .tile.loading .icon { opacity:.7; }
-  @keyframes breathe { 50% { transform:scale(1.08); } }
+  /* Thin progress bar along the bottom of each row. */
+  .bar { position:absolute; left:0; right:0; bottom:0; height:4px; background:rgba(255,255,255,.07); pointer-events:none; }
+  .bar i { display:block; height:100%; width:0; background:var(--accent); }
+
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -135,62 +158,118 @@ let cur = -1;          // index of the loaded episode, -1 = nothing chosen
 let loading = false;
 let lastSave = 0;
 
-/* Remember where each episode stopped (per-device convenience only). */
+/* Where each episode stopped and how long it is (per-device convenience only). */
 const KEY = "storytime-progress";
-function loadProgress() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
-function saveProgress(id, t) { try { const p = loadProgress(); if (t == null) delete p[id]; else p[id] = t; localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+let prog = {};
+try { prog = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) {}
+function P(id) {                       // {t: seconds played, d: total seconds (0 = not known yet)}
+  let v = prog[id];
+  if (typeof v === "number") v = { t: v, d: 0 };   // older saved format
+  if (!v) v = { t: 0, d: 0 };
+  prog[id] = v;
+  return v;
+}
+function persist() { try { localStorage.setItem(KEY, JSON.stringify(prog)); } catch (e) {} }
+function snapshot() {                  // save the current position
+  if (cur < 0 || loading) return;
+  P(EPISODES[cur].id).t = audio.currentTime;
+  persist();
+}
 
-/* Build one row per episode: art | show + title | play button. */
 const PLAY = '<svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
-const tiles = EPISODES.map((ep, i) => {
-  const b = document.createElement("button");
-  b.className = "tile";
-  b.type = "button";
-  b.setAttribute("aria-label", ep.title);
-  b.innerHTML = '<span class="art"><img alt="" draggable="false"></span>' +
-    '<span class="txt"><span class="show"></span><span class="ep"></span></span>' +
-    '<span class="icon">' + PLAY + PAUSE + '</span>';
-  b.querySelector(".show").textContent = ep.show || SHOW;
-  b.querySelector(".ep").textContent = ep.title;
-  const img = b.querySelector("img");
+const REPLAY = '<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7c3.31 0 6 2.69 6 6s-2.69 6-6 6-6-2.69-6-6H4c0 4.42 3.58 8 8 8s8-3.58 8-8-3.58-8-8-8z"/></svg>';
+
+/* One row per episode: art (play/pause) | show, title, time left | restart. */
+const rows = EPISODES.map((ep, i) => {
+  const el = document.createElement("div");
+  el.className = "tile";
+  el.innerHTML =
+    '<button class="art" type="button"><img alt="" draggable="false"><span class="badge">' + PLAY + PAUSE + '</span></button>' +
+    '<div class="txt"><span class="show"></span><span class="ep"></span><span class="status"></span></div>' +
+    '<button class="restart" type="button" hidden><span class="rs-circle">' + REPLAY + '</span><span class="rs-label">hold</span></button>' +
+    '<span class="bar"><i></i></span>';
+  const art = el.querySelector(".art");
+  art.setAttribute("aria-label", ep.title);
+  el.querySelector(".show").textContent = ep.show || SHOW;
+  el.querySelector(".ep").textContent = ep.title;
+  const img = el.querySelector("img");
   img.addEventListener("error", () => img.remove());
   img.src = ep.art;
-  b.addEventListener("click", () => choose(i));
-  grid.appendChild(b);
-  return b;
+  art.addEventListener("click", () => choose(i));
+
+  const restart = el.querySelector(".restart");
+  restart.setAttribute("aria-label", "Restart " + ep.title + " (press and hold)");
+  let timer = null;
+  const cancel = () => { clearTimeout(timer); restart.classList.remove("holding"); };
+  restart.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    restart.classList.add("holding");
+    timer = setTimeout(() => { restart.classList.remove("holding"); restartEpisode(i); }, 700);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => restart.addEventListener(ev, cancel));
+
+  grid.appendChild(el);
+  return { el, status: el.querySelector(".status"), fill: el.querySelector(".bar i"), restart };
 });
 
+function mins(sec) { return sec < 60 ? "under 1 min" : Math.ceil(sec / 60) + " min"; }
+
+function updateRow(i) {                 // time left, progress bar, restart visibility
+  const p = P(EPISODES[i].id), r = rows[i];
+  const started = p.t > 3;
+  let txt = "";
+  if (p.d) txt = started ? mins(Math.max(0, p.d - p.t)) + " left" : mins(p.d);
+  else if (started) txt = "Resume where left off";
+  if (r.status.textContent !== txt) r.status.textContent = txt;
+  r.fill.style.width = (p.d ? Math.min(100, p.t / p.d * 100) : 0) + "%";
+  r.restart.hidden = !started;
+}
+
 function render() {
-  tiles.forEach((t, i) => {
-    t.classList.toggle("cur", i === cur);
-    t.classList.toggle("playing", i === cur && !audio.paused && !audio.ended);
-    t.classList.toggle("loading", i === cur && loading);
+  rows.forEach((r, i) => {
+    r.el.classList.toggle("cur", i === cur);
+    r.el.classList.toggle("playing", i === cur && !audio.paused && !audio.ended);
+    r.el.classList.toggle("loading", i === cur && loading);
   });
 }
 
 function choose(i) {
   if (i === cur) {                       // same row: toggle
-    if (audio.paused) audio.play().catch(stopAll); else audio.pause();
+    if (audio.paused) audio.play().catch(stopAll);
+    else { audio.pause(); snapshot(); updateRow(i); }
     return;
   }
-  if (cur >= 0) saveProgress(EPISODES[cur].id, audio.currentTime);
+  if (cur >= 0) { snapshot(); updateRow(cur); }
   audio.pause();
   cur = i;
   const ep = EPISODES[i];
+  const p = P(ep.id);
+  const resumeAt = p.t;
   loading = true;
   audio.src = ep.url;
-  const resumeAt = loadProgress()[ep.id];
   audio.addEventListener("loadedmetadata", function once() {
     audio.removeEventListener("loadedmetadata", once);
-    if (resumeAt > 3 && resumeAt < audio.duration - 10) audio.currentTime = resumeAt;
+    if (isFinite(audio.duration)) p.d = audio.duration;
+    if (resumeAt > 3 && resumeAt < (p.d || Infinity) - 10) audio.currentTime = resumeAt;
+    else p.t = 0;                        // finished or barely started: start over
+    persist();
+    updateRow(i);
   });
   audio.play().catch(stopAll);           // started inside the tap, so iOS allows it
   setMediaSession(ep);
   render();
 }
 
-function stopAll() {                      // error or nothing playable
+function restartEpisode(i) {            // press-and-hold on the restart button
+  const p = P(EPISODES[i].id);
+  p.t = 0;
+  if (i === cur && !loading) audio.currentTime = 0;   // keeps playing if it was playing
+  persist();
+  updateRow(i);
+}
+
+function stopAll() {                     // error or nothing playable
   loading = false;
   cur = -1;
   audio.pause();
@@ -202,17 +281,26 @@ audio.addEventListener("waiting", () => { loading = true; render(); });
 audio.addEventListener("pause", render);
 audio.addEventListener("play", render);
 audio.addEventListener("error", stopAll);
-audio.addEventListener("ended", () => {   // finish, then wait for the next tap
-  if (cur >= 0) saveProgress(EPISODES[cur].id, null);
+audio.addEventListener("ended", () => {  // finish, then wait for the next tap
+  if (cur >= 0) { P(EPISODES[cur].id).t = 0; persist(); updateRow(cur); }
   cur = -1;
   loading = false;
   if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "none";
   render();
 });
 audio.addEventListener("timeupdate", () => {
+  if (cur < 0 || loading) return;
+  const p = P(EPISODES[cur].id);
+  p.t = audio.currentTime;
+  if (isFinite(audio.duration)) p.d = audio.duration;
+  updateRow(cur);
   const now = Date.now();
-  if (cur >= 0 && now - lastSave > 5000) { lastSave = now; saveProgress(EPISODES[cur].id, audio.currentTime); }
+  if (now - lastSave > 5000) { lastSave = now; persist(); }
 });
+document.addEventListener("visibilitychange", () => { if (document.hidden) snapshot(); });
+window.addEventListener("pagehide", snapshot);
+
+EPISODES.forEach((_, i) => updateRow(i));
 
 /* Lock-screen / screen-off controls: play and pause only. */
 function setMediaSession(ep) {

@@ -1,6 +1,8 @@
 # podcast-player-mini
 
-A one-screen, tap-only podcast player for a toddler. One row per episode: album art, podcast and episode title, play button. Tap to play, tap again to pause. Each episode stops when it ends and waits for the next tap.
+A one-screen, tap-only podcast player for a toddler. One row per episode. The child taps the **album art** to play, and taps it again to pause. Each episode stops when it ends and waits for the next tap.
+
+The rest of each row is for the adult: podcast and episode title, time left, and a restart button.
 
 Live page: https://fivebarn.github.io/podcast-player-mini/
 
@@ -37,6 +39,8 @@ Add it to the Home Screen from the shortcut's details, or assign it to the Actio
 ## Use it
 
 - Tap the **Mini Podcast** shortcut. The page opens and Guided Access starts.
+- Episodes resume where they left off. Each row shows the time left and a progress bar along its bottom edge.
+- To start an episode over, **press and hold** the restart button (circle arrow, labeled "hold") for a second. It only appears once an episode has been played. A quick tap does nothing, so toddler taps don't restart it.
 - The screen sleeps by itself after the auto-lock time, and audio keeps playing.
 - To end: triple-click the side button, enter the passcode, tap **End**.
 
