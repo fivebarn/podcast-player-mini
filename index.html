@@ -47,13 +47,26 @@
   }
   .tile .shade { position:absolute; inset:0; background:rgba(10,12,30,.25); }
   .tile .cap {
-    position:absolute; left:0; right:0; bottom:0; padding:28px 18px 14px;
-    font-size:15px; font-weight:600; text-align:center; line-height:1.25;
-    background:linear-gradient(to top, rgba(10,12,30,.85), rgba(10,12,30,0));
+    position:absolute; left:0; right:0; bottom:0; padding:34px 12px 12px;
+    text-align:center; line-height:1.2;
+    background:linear-gradient(to top, rgba(10,12,30,.92), rgba(10,12,30,0));
   }
+  .tile .cap .show {
+    display:block; font-size:10px; font-weight:700; letter-spacing:.02em;
+    line-height:1.15; color:var(--accent); margin-bottom:3px; text-wrap:balance;
+  }
+  .tile .cap .ep {
+    display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
+    font-size:clamp(12px, 3.4vw, 16px); font-weight:600;
+  }
+  /* Several tiles: smaller icon, kept above the caption. */
+  .multi .tile .icon { top:30%; width:min(38%, 9vh); }
+  .multi .tile.wide .icon { top:34%; }
+  /* With an odd number of tiles, the last one spans the full width. */
+  .tile.wide { grid-column:1 / -1; }
   .tile .icon {
-    position:absolute; left:50%; top:50%; transform:translate(-50%, -50%);
-    width:clamp(88px, 34vw, 170px); aspect-ratio:1; border-radius:50%;
+    position:absolute; left:50%; top:46%; transform:translate(-50%, -50%);
+    width:46%; max-width:170px; aspect-ratio:1; border-radius:50%;
     background:rgba(16,20,43,.62); display:grid; place-items:center;
     -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
   }
@@ -74,6 +87,7 @@
 <main id="grid" aria-label="Story time"></main>
 <script>
 /* ===== The curated list. Edit here to add or remove episodes. ===== */
+const SHOW = "Bedtime Stories with Netflix Jr.";   // podcast name shown on every tile (override per episode with a `show` field)
 const EPISODES = [
   {
     id: "planet-potato",
@@ -86,6 +100,36 @@ const EPISODES = [
     title: "Doozie's Doghouse: The Doghouse Fixers",
     art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/d7/13/02/d7130280-76e1-5868-0462-73b50981e212/mza_10282391303231240774.jpeg/600x600bb.jpg",
     url: "https://traffic.megaphone.fm/NETFLIX5306455830.mp3"
+  },
+  {
+    id: "kitty-doctors",
+    title: "Gabby's Dollhouse: The Meow-Mazing Kitty Doctors",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/ab/e5/c3/abe5c332-cf46-2adb-7ab7-2c0c7d27d59b/mza_352742857899683689.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX9505624028.mp3?updated=1741810271"
+  },
+  {
+    id: "couldnt-sleep",
+    title: "Wonderoos: First Time I Couldn't Go To Sleep",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/65/46/ad/6546ad36-22ac-c612-c191-e7028cb9eae5/mza_5359301449538258821.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX1961068904.mp3?updated=1721168063"
+  },
+  {
+    id: "mercat-sleepover",
+    title: "Gabby's Dollhouse: MerCat's Mermaid Sleepover",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/28/9f/ff/289fff83-3985-70a7-0522-33ff77c33c37/mza_2255098109400507928.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX4567101519.mp3?updated=1722702049"
+  },
+  {
+    id: "wheres-my-yawn",
+    title: "Go! Go! Cory Carson: Where’s My Yawn?",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/01/4d/f5/014df502-376f-fd1b-4e6d-895ed89cbe2e/mza_4556419218180879186.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX8241154060.mp3?updated=1671571893"
+  },
+  {
+    id: "tired-swing",
+    title: "Trash Truck: Tire(d) Swing",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/e0/08/aa/e008aa0c-87b8-c7d6-cbd0-fe6c5f0d9428/mza_5352010729065203556.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX6439500394.mp3?updated=1671571892"
   }
 ];
 /* ================================================================== */
@@ -106,6 +150,7 @@ function saveProgress(id, t) { try { const p = loadProgress(); if (t == null) de
 const PLAY = '<svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
 grid.style.setProperty("--cols", EPISODES.length <= 2 ? 1 : 2);
+grid.classList.toggle("multi", EPISODES.length > 2);
 const tiles = EPISODES.map((ep, i) => {
   const b = document.createElement("button");
   b.className = "tile";
@@ -113,7 +158,11 @@ const tiles = EPISODES.map((ep, i) => {
   b.setAttribute("aria-label", ep.title);
   b.innerHTML = '<img alt="" draggable="false"><div class="shade"></div>' +
     '<div class="icon">' + PLAY + PAUSE + '</div><div class="cap"></div>';
-  b.querySelector(".cap").textContent = ep.title;
+  const cap = b.querySelector(".cap");
+  const showEl = document.createElement("span"); showEl.className = "show"; showEl.textContent = ep.show || SHOW;
+  const epEl = document.createElement("span"); epEl.className = "ep"; epEl.textContent = ep.title;
+  cap.append(showEl, epEl);
+  if (EPISODES.length > 2 && EPISODES.length % 2 === 1 && i === EPISODES.length - 1) b.classList.add("wide");
   const img = b.querySelector("img");
   img.addEventListener("error", () => img.remove());
   img.src = ep.art;
@@ -180,7 +229,7 @@ function setMediaSession(ep) {
   if (!("mediaSession" in navigator)) return;
   try {
     navigator.mediaSession.metadata = new MediaMetadata({
-      title: ep.title, artist: "Story Time",
+      title: ep.title, artist: ep.show || SHOW,
       artwork: [{ src: ep.art, sizes: "600x600", type: "image/jpeg" }]
     });
     navigator.mediaSession.setActionHandler("play", () => audio.play());
