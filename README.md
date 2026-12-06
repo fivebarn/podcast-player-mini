@@ -6,7 +6,7 @@ Each row also shows the podcast and episode title and the time left, for the adu
 
 Live page: https://fivebarn.github.io/podcast-player-mini/
 
-<img src="Story%20Time.png" alt="The player: one row per episode with album art, title and a play button" width="300">
+<img src="Story Time.png" alt="The player: one row per episode with album art, title and a play button" width="300">
 
 ## Set up
 
