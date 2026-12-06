@@ -4,6 +4,8 @@ A one-screen, tap-only podcast player for a toddler. One row per episode: album 
 
 Live page: https://fivebarn.github.io/podcast-player-mini/
 
+<img src="Story%20Time.png" alt="The player: one row per episode with album art, title and a play button" width="300">
+
 ## Set up
 
 **1. Set up Guided Access (once).** On the iPhone:
@@ -22,17 +24,19 @@ Live page: https://fivebarn.github.io/podcast-player-mini/
 
 Circle Safari's address bar and bottom toolbar so they ignore touches (or use **aA > Hide Toolbar**). Tap **Done**, then **Start**. These settings are remembered for next time.
 
-**3. Make the one-tap Shortcut.** In the Shortcuts app, create a shortcut named `Story Time` with three actions:
+**3. Make the one-tap Shortcut.** In the Shortcuts app, create a shortcut named `Mini Podcast` with three actions:
 
 1. **Open URLs**: `https://fivebarn.github.io/podcast-player-mini/`
 2. **Wait**: 3 seconds
 3. **Start Guided Access**
 
+<img src="Shortcut.png" alt="The Mini Podcast shortcut: Open URL, Wait 3 seconds, Start Guided Access" width="300">
+
 Add it to the Home Screen from the shortcut's details, or assign it to the Action button, Back Tap, or Siri.
 
 ## Use it
 
-- Tap the **Story Time** shortcut. The page opens and Guided Access starts.
+- Tap the **Mini Podcast** shortcut. The page opens and Guided Access starts.
 - The screen sleeps by itself after the auto-lock time, and audio keeps playing.
 - To end: triple-click the side button, enter the passcode, tap **End**.
 
