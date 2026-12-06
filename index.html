@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Story Time</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Story Time">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#10142b">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  :root { --bg:#10142b; --card:#1b2145; --accent:#ffd36e; }
+  * { box-sizing:border-box; }
+  html, body {
+    height:100%; margin:0; background:var(--bg);
+    overflow:hidden; overscroll-behavior:none;
+    touch-action:none;
+    -webkit-user-select:none; user-select:none;
+    -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+    font-family:-apple-system, system-ui, sans-serif;
+  }
+  body { position:fixed; inset:0; }
+
+  /* One screen, nothing to scroll: tiles fill the whole display. */
+  #grid {
+    position:absolute; inset:0; display:grid; gap:14px;
+    grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr));
+    grid-auto-rows:minmax(0, 1fr);
+    padding:calc(env(safe-area-inset-top) + 14px)
+            calc(env(safe-area-inset-right) + 14px)
+            calc(env(safe-area-inset-bottom) + 14px)
+            calc(env(safe-area-inset-left) + 14px);
+  }
+  .tile {
+    position:relative; border:0; padding:0; margin:0; overflow:hidden;
+    border-radius:28px; background:var(--card); color:#fff;
+    font:inherit; cursor:pointer; min-width:0; min-height:0;
+    box-shadow:0 8px 24px rgba(0,0,0,.35);
+    transition:transform .15s ease, box-shadow .15s ease;
+  }
+  .tile:active { transform:scale(.97); }
+  .tile img {
+    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
+    pointer-events:none; -webkit-user-drag:none;
+  }
+  .tile .shade { position:absolute; inset:0; background:rgba(10,12,30,.25); }
+  .tile .cap {
+    position:absolute; left:0; right:0; bottom:0; padding:28px 18px 14px;
+    font-size:15px; font-weight:600; text-align:center; line-height:1.25;
+    background:linear-gradient(to top, rgba(10,12,30,.85), rgba(10,12,30,0));
+  }
+  .tile .icon {
+    position:absolute; left:50%; top:50%; transform:translate(-50%, -50%);
+    width:clamp(88px, 34vw, 170px); aspect-ratio:1; border-radius:50%;
+    background:rgba(16,20,43,.62); display:grid; place-items:center;
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  }
+  .tile .icon svg { width:50%; height:50%; fill:#fff; }
+  .tile .icon .pause { display:none; }
+  .tile.cur { box-shadow:0 0 0 6px var(--accent), 0 8px 24px rgba(0,0,0,.35); }
+  .tile.cur .icon { background:rgba(255,211,110,.92); }
+  .tile.cur .icon svg { fill:#10142b; }
+  .tile.playing .icon .play { display:none; }
+  .tile.playing .icon .pause { display:block; }
+  .tile.playing .icon { animation:breathe 2.4s ease-in-out infinite; }
+  .tile.loading .icon { opacity:.75; }
+  @keyframes breathe { 50% { transform:translate(-50%, -50%) scale(1.06); } }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="grid" aria-label="Story time"></main>
+<script>
+/* ===== The curated list. Edit here to add or remove episodes. ===== */
+const EPISODES = [
+  {
+    id: "planet-potato",
+    title: "Doozie's Doghouse: Journey to Planet Potato",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts221/v4/d4/4c/1e/d44c1ece-742d-b5f7-1ba1-046ec18b6b75/mza_3850633396125264459.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX3621602514.mp3"
+  },
+  {
+    id: "doghouse-fixers",
+    title: "Doozie's Doghouse: The Doghouse Fixers",
+    art: "https://is1-ssl.mzstatic.com/image/thumb/Podcasts211/v4/d7/13/02/d7130280-76e1-5868-0462-73b50981e212/mza_10282391303231240774.jpeg/600x600bb.jpg",
+    url: "https://traffic.megaphone.fm/NETFLIX5306455830.mp3"
+  }
+];
+/* ================================================================== */
+
+const grid = document.getElementById("grid");
+const audio = new Audio();
+audio.preload = "none";
+let cur = -1;          // index of the loaded episode, -1 = nothing chosen
+let loading = false;
+let lastSave = 0;
+
+/* Remember where each episode stopped (per-device convenience only). */
+const KEY = "storytime-progress";
+function loadProgress() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
+function saveProgress(id, t) { try { const p = loadProgress(); if (t == null) delete p[id]; else p[id] = t; localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
+
+/* Build tiles. */
+const PLAY = '<svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE = '<svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+grid.style.setProperty("--cols", EPISODES.length <= 2 ? 1 : 2);
+const tiles = EPISODES.map((ep, i) => {
+  const b = document.createElement("button");
+  b.className = "tile";
+  b.type = "button";
+  b.setAttribute("aria-label", ep.title);
+  b.innerHTML = '<img alt="" draggable="false"><div class="shade"></div>' +
+    '<div class="icon">' + PLAY + PAUSE + '</div><div class="cap"></div>';
+  b.querySelector(".cap").textContent = ep.title;
+  const img = b.querySelector("img");
+  img.addEventListener("error", () => img.remove());
+  img.src = ep.art;
+  b.addEventListener("click", () => choose(i));
+  grid.appendChild(b);
+  return b;
+});
+
+function render() {
+  tiles.forEach((t, i) => {
+    t.classList.toggle("cur", i === cur);
+    t.classList.toggle("playing", i === cur && !audio.paused && !audio.ended);
+    t.classList.toggle("loading", i === cur && loading);
+  });
+}
+
+function choose(i) {
+  if (i === cur) {                       // same tile: toggle
+    if (audio.paused) audio.play().catch(stopAll); else audio.pause();
+    return;
+  }
+  if (cur >= 0) saveProgress(EPISODES[cur].id, audio.currentTime);
+  audio.pause();
+  cur = i;
+  const ep = EPISODES[i];
+  loading = true;
+  audio.src = ep.url;
+  const resumeAt = loadProgress()[ep.id];
+  audio.addEventListener("loadedmetadata", function once() {
+    audio.removeEventListener("loadedmetadata", once);
+    if (resumeAt > 3 && resumeAt < audio.duration - 10) audio.currentTime = resumeAt;
+  });
+  audio.play().catch(stopAll);           // started inside the tap, so iOS allows it
+  setMediaSession(ep);
+  render();
+}
+
+function stopAll() {                      // error or nothing playable
+  loading = false;
+  cur = -1;
+  audio.pause();
+  render();
+}
+
+audio.addEventListener("playing", () => { loading = false; render(); });
+audio.addEventListener("waiting", () => { loading = true; render(); });
+audio.addEventListener("pause", render);
+audio.addEventListener("play", render);
+audio.addEventListener("error", stopAll);
+audio.addEventListener("ended", () => {   // finish, then wait for the next tap
+  if (cur >= 0) saveProgress(EPISODES[cur].id, null);
+  cur = -1;
+  loading = false;
+  if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "none";
+  render();
+});
+audio.addEventListener("timeupdate", () => {
+  const now = Date.now();
+  if (cur >= 0 && now - lastSave > 5000) { lastSave = now; saveProgress(EPISODES[cur].id, audio.currentTime); }
+});
+
+/* Lock-screen / screen-off controls: play and pause only. */
+function setMediaSession(ep) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: ep.title, artist: "Story Time",
+      artwork: [{ src: ep.art, sizes: "600x600", type: "image/jpeg" }]
+    });
+    navigator.mediaSession.setActionHandler("play", () => audio.play());
+    navigator.mediaSession.setActionHandler("pause", () => audio.pause());
+    ["previoustrack", "nexttrack", "seekbackward", "seekforward", "seekto", "stop"].forEach(a => {
+      try { navigator.mediaSession.setActionHandler(a, null); } catch (e) {}
+    });
+  } catch (e) {}
+}
+
+/* Taps only: no scroll, zoom, drag or long-press menus. */
+["touchmove", "gesturestart", "gesturechange", "gestureend", "contextmenu", "dblclick", "dragstart", "selectstart"]
+  .forEach(ev => document.addEventListener(ev, e => e.preventDefault(), { passive: false }));
+</script>
+</body>
+</html>
