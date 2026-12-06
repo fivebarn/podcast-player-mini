@@ -6,15 +6,13 @@ Live page: https://fivebarn.github.io/podcast-player-mini/
 
 ## Set up
 
-**1. Host it.** In the repo, go to **Settings > Pages**, deploy from `main` / `(root)`. Free accounts need a public repo.
-
-**2. Set up Guided Access (once).** On the iPhone:
+**1. Set up Guided Access (once).** On the iPhone:
 
 1. **Settings > Accessibility > Guided Access**: turn on, then **Passcode Settings > Set Guided Access Passcode**.
 2. Set **Display Auto-Lock** to how long until the screen turns off during a session.
 3. **Settings > Accessibility > Accessibility Shortcut**: choose **Guided Access**.
 
-**3. Lock the options (once).** Open the page in Safari, set the volume, then triple-click the side button and tap **Options**:
+**2. Lock the options (once).** Open the page in Safari, set the volume, then triple-click the side button and tap **Options**:
 
 - Side Button: **off**
 - Volume Buttons: **off**
@@ -24,7 +22,7 @@ Live page: https://fivebarn.github.io/podcast-player-mini/
 
 Circle Safari's address bar and bottom toolbar so they ignore touches (or use **aA > Hide Toolbar**). Tap **Done**, then **Start**. These settings are remembered for next time.
 
-**4. Make the one-tap Shortcut.** In the Shortcuts app, create a shortcut named `Story Time` with three actions:
+**3. Make the one-tap Shortcut.** In the Shortcuts app, create a shortcut named `Story Time` with three actions:
 
 1. **Open URLs**: `https://fivebarn.github.io/podcast-player-mini/`
 2. **Wait**: 3 seconds
