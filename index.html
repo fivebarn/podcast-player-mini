@@ -23,63 +23,57 @@
   }
   body { position:fixed; inset:0; }
 
-  /* One screen, nothing to scroll: tiles fill the whole display. */
+  /* One screen, nothing to scroll: one row per episode, rows share the height. */
   #grid {
-    position:absolute; inset:0; display:grid; gap:14px;
-    grid-template-columns:repeat(var(--cols, 1), minmax(0, 1fr));
+    position:absolute; inset:0; display:grid; gap:10px;
+    grid-template-columns:minmax(0, 1fr);
     grid-auto-rows:minmax(0, 1fr);
-    padding:calc(env(safe-area-inset-top) + 14px)
-            calc(env(safe-area-inset-right) + 14px)
-            calc(env(safe-area-inset-bottom) + 14px)
-            calc(env(safe-area-inset-left) + 14px);
+    padding:calc(env(safe-area-inset-top) + 12px)
+            calc(env(safe-area-inset-right) + 12px)
+            calc(env(safe-area-inset-bottom) + 12px)
+            calc(env(safe-area-inset-left) + 12px);
   }
   .tile {
-    position:relative; border:0; padding:0; margin:0; overflow:hidden;
-    border-radius:28px; background:var(--card); color:#fff;
+    display:flex; align-items:center; gap:10px;
+    border:0; margin:0; padding:7px 14px 7px 7px; overflow:hidden;
+    border-radius:22px; background:var(--card); color:#fff; text-align:left;
     font:inherit; cursor:pointer; min-width:0; min-height:0;
-    box-shadow:0 8px 24px rgba(0,0,0,.35);
+    box-shadow:0 4px 14px rgba(0,0,0,.3);
     transition:transform .15s ease, box-shadow .15s ease;
   }
-  .tile:active { transform:scale(.97); }
-  .tile img {
-    position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
-    pointer-events:none; -webkit-user-drag:none;
+  .tile:active { transform:scale(.98); }
+
+  /* Album art on the left, never covered. */
+  .art {
+    flex:none; height:100%; aspect-ratio:1; border-radius:16px; overflow:hidden;
+    background:#2a3166;
   }
-  .tile .shade { position:absolute; inset:0; background:rgba(10,12,30,.25); }
-  .tile .cap {
-    position:absolute; left:0; right:0; bottom:0; padding:34px 12px 12px;
-    text-align:center; line-height:1.2;
-    background:linear-gradient(to top, rgba(10,12,30,.92), rgba(10,12,30,0));
-  }
-  .tile .cap .show {
-    display:block; font-size:10px; font-weight:700; letter-spacing:.02em;
-    line-height:1.15; color:var(--accent); margin-bottom:3px; text-wrap:balance;
-  }
-  .tile .cap .ep {
+  .art img { display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; -webkit-user-drag:none; }
+
+  /* Podcast name and episode title in the middle. */
+  .txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:3px; }
+  .show { font-size:clamp(9px, 1.35vh, 12px); font-weight:700; letter-spacing:.02em; color:var(--accent); line-height:1.15; text-wrap:balance; }
+  .ep {
     display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden;
-    font-size:clamp(12px, 3.4vw, 16px); font-weight:600;
+    font-size:clamp(12px, 1.85vh, 16px); font-weight:600; line-height:1.2;
   }
-  /* Several tiles: smaller icon, kept above the caption. */
-  .multi .tile .icon { top:30%; width:min(38%, 9vh); }
-  .multi .tile.wide .icon { top:34%; }
-  /* With an odd number of tiles, the last one spans the full width. */
-  .tile.wide { grid-column:1 / -1; }
-  .tile .icon {
-    position:absolute; left:50%; top:46%; transform:translate(-50%, -50%);
-    width:46%; max-width:170px; aspect-ratio:1; border-radius:50%;
-    background:rgba(16,20,43,.62); display:grid; place-items:center;
-    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+
+  /* Play / pause on the right. */
+  .icon {
+    flex:none; height:min(64%, 64px); aspect-ratio:1; border-radius:50%;
+    background:rgba(255,255,255,.14); display:grid; place-items:center;
   }
-  .tile .icon svg { width:50%; height:50%; fill:#fff; }
-  .tile .icon .pause { display:none; }
-  .tile.cur { box-shadow:0 0 0 6px var(--accent), 0 8px 24px rgba(0,0,0,.35); }
-  .tile.cur .icon { background:rgba(255,211,110,.92); }
+  .icon svg { width:50%; height:50%; fill:#fff; }
+  .icon .pause { display:none; }
+
+  .tile.cur { box-shadow:0 0 0 4px var(--accent), 0 4px 14px rgba(0,0,0,.3); }
+  .tile.cur .icon { background:var(--accent); }
   .tile.cur .icon svg { fill:#10142b; }
   .tile.playing .icon .play { display:none; }
   .tile.playing .icon .pause { display:block; }
   .tile.playing .icon { animation:breathe 2.4s ease-in-out infinite; }
-  .tile.loading .icon { opacity:.75; }
-  @keyframes breathe { 50% { transform:translate(-50%, -50%) scale(1.06); } }
+  .tile.loading .icon { opacity:.7; }
+  @keyframes breathe { 50% { transform:scale(1.08); } }
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -87,7 +81,7 @@
 <main id="grid" aria-label="Story time"></main>
 <script>
 /* ===== The curated list. Edit here to add or remove episodes. ===== */
-const SHOW = "Bedtime Stories with Netflix Jr.";   // podcast name shown on every tile (override per episode with a `show` field)
+const SHOW = "Bedtime Stories with Netflix Jr.";   // podcast name shown on every row (override per episode with a `show` field)
 const EPISODES = [
   {
     id: "planet-potato",
@@ -146,23 +140,19 @@ const KEY = "storytime-progress";
 function loadProgress() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function saveProgress(id, t) { try { const p = loadProgress(); if (t == null) delete p[id]; else p[id] = t; localStorage.setItem(KEY, JSON.stringify(p)); } catch (e) {} }
 
-/* Build tiles. */
+/* Build one row per episode: art | show + title | play button. */
 const PLAY = '<svg class="play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const PAUSE = '<svg class="pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
-grid.style.setProperty("--cols", EPISODES.length <= 2 ? 1 : 2);
-grid.classList.toggle("multi", EPISODES.length > 2);
 const tiles = EPISODES.map((ep, i) => {
   const b = document.createElement("button");
   b.className = "tile";
   b.type = "button";
   b.setAttribute("aria-label", ep.title);
-  b.innerHTML = '<img alt="" draggable="false"><div class="shade"></div>' +
-    '<div class="icon">' + PLAY + PAUSE + '</div><div class="cap"></div>';
-  const cap = b.querySelector(".cap");
-  const showEl = document.createElement("span"); showEl.className = "show"; showEl.textContent = ep.show || SHOW;
-  const epEl = document.createElement("span"); epEl.className = "ep"; epEl.textContent = ep.title;
-  cap.append(showEl, epEl);
-  if (EPISODES.length > 2 && EPISODES.length % 2 === 1 && i === EPISODES.length - 1) b.classList.add("wide");
+  b.innerHTML = '<span class="art"><img alt="" draggable="false"></span>' +
+    '<span class="txt"><span class="show"></span><span class="ep"></span></span>' +
+    '<span class="icon">' + PLAY + PAUSE + '</span>';
+  b.querySelector(".show").textContent = ep.show || SHOW;
+  b.querySelector(".ep").textContent = ep.title;
   const img = b.querySelector("img");
   img.addEventListener("error", () => img.remove());
   img.src = ep.art;
@@ -180,7 +170,7 @@ function render() {
 }
 
 function choose(i) {
-  if (i === cur) {                       // same tile: toggle
+  if (i === cur) {                       // same row: toggle
     if (audio.paused) audio.play().catch(stopAll); else audio.pause();
     return;
   }
